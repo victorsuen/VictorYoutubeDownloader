@@ -1,0 +1,8 @@
+---
+description: After changing this downloader, replace the Desktop Cursor Tools copy
+alwaysApply: true
+---
+
+# Sync this tool to Desktop
+
+When this YouTube downloader is modified, copy `app.py`, `start.bat`, `requirements.txt`, and `.gitignore` to `C:\Users\victor.suen\Desktop\Cursor Tools\Victor_Youtube_Downloader`, overwriting the previous files. Do not copy `.venv`.
