@@ -5,4 +5,9 @@ alwaysApply: true
 
 # Sync this tool to Desktop
 
-When this YouTube downloader is modified, copy `app.py`, `start.bat`, `requirements.txt`, and `.gitignore` to `C:\Users\victor.suen\Desktop\Cursor Tools\Victor_Youtube_Downloader`, overwriting the previous files. Do not copy `.venv`.
+When this YouTube downloader EXE is rebuilt, copy only the runnable package to `C:\Users\victor.suen\Desktop\Cursor Tools\Victor_Youtube_Downloader`:
+
+- Keep `VictorYoutubeDownloader.exe` and `_internal`
+- Do not copy `.venv`, `app.py`, `start.bat`, `build_exe.bat`, `requirements.txt`, `ffmpeg.exe`, or `ffprobe.exe`
+
+The app uses the computer's existing ffmpeg for MP4 merge and MP3 conversion.
