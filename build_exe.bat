@@ -13,7 +13,7 @@ set "DIST=C:\tmp\victor_yt_dist"
 set "WORK=C:\tmp\victor_yt_build"
 if not exist "C:\tmp" mkdir "C:\tmp"
 
-".venv\Scripts\python.exe" -m PyInstaller --noconfirm --clean --onedir --noconsole --name "VictorYoutubeDownloader" --collect-all yt_dlp --hidden-import PySide6.QtCore --hidden-import PySide6.QtGui --hidden-import PySide6.QtWidgets --distpath "%DIST%" --workpath "%WORK%" app.py
+".venv\Scripts\python.exe" -m PyInstaller --noconfirm --clean --onedir --noconsole --name "VictorYoutubeDownloader" --icon "app.ico" --add-data "app.ico;." --add-data "app-icon.png;." --collect-all yt_dlp --hidden-import PySide6.QtCore --hidden-import PySide6.QtGui --hidden-import PySide6.QtWidgets --distpath "%DIST%" --workpath "%WORK%" app.py
 if errorlevel 1 goto build_failed
 
 set "TOOLS_DIR=%USERPROFILE%\Desktop\Cursor Tools"
