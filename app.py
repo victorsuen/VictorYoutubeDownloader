@@ -53,7 +53,6 @@ from PySide6.QtWidgets import (
     QPushButton,
     QScrollArea,
     QSizePolicy,
-    QSpinBox,
     QSplitter,
     QSystemTrayIcon,
     QTableWidget,
@@ -151,8 +150,9 @@ FFMPEG_HELP = (
 )
 ITEM_FORMATS = ["跟隨設定", *FORMATS]
 ITEM_QUALITIES = ["跟隨設定", *VIDEO_QUALITIES]
+CHANNEL_LIMITS = [5, 10, 20, 30, 50]
 SPONSOR_CATEGORIES = ["sponsor", "selfpromo", "interaction", "intro", "outro", "preview"]
-APP_VERSION = "1.3.0"
+APP_VERSION = "1.3.1"
 GITHUB_REPO = "victorsuen/VictorYoutubeDownloader"
 GITHUB_RELEASES = f"https://github.com/{GITHUB_REPO}/releases/latest"
 
@@ -173,12 +173,12 @@ QLabel#title {
     font-size: 20pt;
     font-weight: 700;
     color: #102a27;
-    padding-bottom: 2px;
+    padding-bottom: 6px;
 }
-QLabel#muted { color: #52697a; }
+QLabel#muted { color: #52697a; padding: 2px 0 4px 0; }
 QLabel#pathHint {
     color: #3f5b68;
-    padding: 2px 0 6px 0;
+    padding: 4px 0 8px 0;
 }
 QLabel#videoTitle {
     font-size: 12pt;
@@ -193,13 +193,13 @@ QLabel#thumb {
 QLabel#fieldLabel {
     color: #3f5b68;
     font-weight: 600;
-    padding: 0 0 4px 0;
+    padding: 0;
 }
 QLabel#sectionLabel {
     font-size: 12pt;
     font-weight: 700;
     color: #102a27;
-    padding-bottom: 4px;
+    padding: 4px 0 8px 0;
 }
 QFrame#panel {
     background: #f7f6f2;
@@ -208,8 +208,8 @@ QFrame#panel {
 }
 QPushButton {
     min-height: 36px;
-    min-width: 96px;
-    padding: 8px 16px;
+    min-width: 80px;
+    padding: 8px 14px;
     border: 1px solid #9f9d96;
     border-radius: 8px;
     background: #f7f6f2;
@@ -227,9 +227,9 @@ QPushButton#primary {
 QPushButton#primary:hover { background: #0f9a88; }
 QPushButton#primary:disabled { background: #9bbfb9; color: #f3f3f3; border-color: #9bbfb9; }
 QPushButton#small {
-    min-height: 30px;
+    min-height: 32px;
     min-width: 64px;
-    padding: 4px 10px;
+    padding: 6px 12px;
 }
 QPushButton#danger {
     background: #c45c4a;
@@ -240,8 +240,9 @@ QPushButton#danger {
 QPushButton#danger:hover { background: #d46a58; }
 QPushButton#danger:disabled { background: #d7b4ad; color: #f3f3f3; border-color: #d7b4ad; }
 QLineEdit, QComboBox {
-    min-height: 38px;
-    padding: 6px 12px;
+    min-height: 36px;
+    padding-left: 12px;
+    padding-right: 12px;
     border: 1px solid #aaa69d;
     border-radius: 8px;
     background: #ffffff;
@@ -266,7 +267,7 @@ QProgressBar::chunk {
     background: #128576;
     border-radius: 7px;
 }
-QCheckBox { spacing: 10px; min-height: 32px; padding: 4px 0; }
+QCheckBox { spacing: 10px; min-height: 28px; padding: 6px 2px; }
 QCheckBox::indicator {
     width: 18px;
     height: 18px;
@@ -353,13 +354,6 @@ QHeaderView::section {
     border: none;
     font-weight: 700;
 }
-QSpinBox {
-    min-height: 38px;
-    padding: 4px 8px;
-    border: 1px solid #aaa69d;
-    border-radius: 8px;
-    background: #ffffff;
-}
 """
 
 DARK_STYLE = """
@@ -379,12 +373,12 @@ QLabel#title {
     font-size: 20pt;
     font-weight: 700;
     color: #d7f3ee;
-    padding-bottom: 2px;
+    padding-bottom: 6px;
 }
-QLabel#muted { color: #8aa39c; }
+QLabel#muted { color: #8aa39c; padding: 2px 0 4px 0; }
 QLabel#pathHint {
     color: #9bb8b1;
-    padding: 2px 0 6px 0;
+    padding: 4px 0 8px 0;
 }
 QLabel#videoTitle {
     font-size: 12pt;
@@ -399,13 +393,13 @@ QLabel#thumb {
 QLabel#fieldLabel {
     color: #9bb8b1;
     font-weight: 600;
-    padding: 0 0 4px 0;
+    padding: 0;
 }
 QLabel#sectionLabel {
     font-size: 12pt;
     font-weight: 700;
     color: #d7f3ee;
-    padding-bottom: 4px;
+    padding: 4px 0 8px 0;
 }
 QFrame#panel {
     background: #24302f;
@@ -414,8 +408,8 @@ QFrame#panel {
 }
 QPushButton {
     min-height: 36px;
-    min-width: 96px;
-    padding: 8px 16px;
+    min-width: 80px;
+    padding: 8px 14px;
     border: 1px solid #4a5e5b;
     border-radius: 8px;
     background: #2a3534;
@@ -434,9 +428,9 @@ QPushButton#primary {
 QPushButton#primary:hover { background: #0f9a88; }
 QPushButton#primary:disabled { background: #3d5f5a; color: #c5d4d1; border-color: #3d5f5a; }
 QPushButton#small {
-    min-height: 30px;
+    min-height: 32px;
     min-width: 64px;
-    padding: 4px 10px;
+    padding: 6px 12px;
 }
 QPushButton#danger {
     background: #c45c4a;
@@ -447,8 +441,9 @@ QPushButton#danger {
 QPushButton#danger:hover { background: #d46a58; }
 QPushButton#danger:disabled { background: #5a3a34; color: #cbb; border-color: #5a3a34; }
 QLineEdit, QComboBox {
-    min-height: 38px;
-    padding: 6px 12px;
+    min-height: 36px;
+    padding-left: 12px;
+    padding-right: 12px;
     border: 1px solid #4a5e5b;
     border-radius: 8px;
     background: #1a2221;
@@ -474,7 +469,7 @@ QProgressBar::chunk {
     background: #128576;
     border-radius: 7px;
 }
-QCheckBox { spacing: 10px; min-height: 32px; padding: 4px 0; color: #e8eeec; }
+QCheckBox { spacing: 10px; min-height: 28px; padding: 6px 2px; color: #e8eeec; }
 QTabWidget::pane {
     border: 1px solid #3b4b49;
     border-radius: 8px;
@@ -529,14 +524,6 @@ QHeaderView::section {
     padding: 8px;
     border: none;
     font-weight: 700;
-}
-QSpinBox {
-    min-height: 38px;
-    padding: 4px 8px;
-    border: 1px solid #4a5e5b;
-    border-radius: 8px;
-    background: #1a2221;
-    color: #e8eeec;
 }
 """
 
@@ -1357,8 +1344,8 @@ class BatchItemRow(QFrame):
         self.state = "waiting"
         self.setObjectName("batchItem")
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(14, 10, 14, 10)
-        layout.setSpacing(6)
+        layout.setContentsMargins(16, 12, 16, 12)
+        layout.setSpacing(8)
 
         head = QHBoxLayout()
         self.title_label = QLabel(self._title_text())
@@ -1392,7 +1379,7 @@ class BatchItemRow(QFrame):
         layout.addLayout(head)
 
         override = QHBoxLayout()
-        override.setSpacing(8)
+        override.setSpacing(12)
         self.format_combo = QComboBox()
         self.format_combo.addItems(ITEM_FORMATS)
         if item_format in ITEM_FORMATS:
@@ -1568,7 +1555,7 @@ class YouTubeDownloaderWindow(QMainWindow):
         super().__init__()
         self.setWindowTitle("Victor Youtube 下載器")
         self.resize(1180, 720)
-        self.setMinimumSize(960, 600)
+        self.setMinimumSize(900, 560)
         self.settings = QSettings(SETTINGS_ORG, SETTINGS_APP)
         self.worker: DownloadWorker | None = None
         self.preview_worker: PreviewWorker | None = None
@@ -1626,7 +1613,7 @@ class YouTubeDownloaderWindow(QMainWindow):
         settings_scroll.setFrameShape(QFrame.Shape.NoFrame)
         settings_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         settings_scroll.setWidget(self._build_settings_panel())
-        settings_scroll.setMinimumWidth(320)
+        settings_scroll.setMinimumWidth(280)
 
         self.tabs = QTabWidget()
         self.tabs.addTab(self._build_single_tab(), "單支下載")
@@ -1648,8 +1635,8 @@ class YouTubeDownloaderWindow(QMainWindow):
     def _build_settings_panel(self) -> QFrame:
         settings_panel = self._panel()
         settings_layout = QVBoxLayout(settings_panel)
-        settings_layout.setContentsMargins(18, 18, 18, 18)
-        settings_layout.setSpacing(10)
+        settings_layout.setContentsMargins(22, 22, 22, 22)
+        settings_layout.setSpacing(14)
 
         title = QLabel("Victor Youtube 下載器")
         title.setObjectName("title")
@@ -1695,7 +1682,7 @@ class YouTubeDownloaderWindow(QMainWindow):
         self.path_edit.editingFinished.connect(self._save_settings)
         settings_layout.addWidget(self.path_edit)
         path_row = QHBoxLayout()
-        path_row.setSpacing(8)
+        path_row.setSpacing(12)
         self.browse_btn = QPushButton("選擇資料夾")
         self.browse_btn.setObjectName("small")
         self.browse_btn.clicked.connect(self.choose_folder)
@@ -1737,8 +1724,8 @@ class YouTubeDownloaderWindow(QMainWindow):
 
         self.advanced_box = QWidget()
         advanced_layout = QVBoxLayout(self.advanced_box)
-        advanced_layout.setContentsMargins(0, 8, 0, 0)
-        advanced_layout.setSpacing(10)
+        advanced_layout.setContentsMargins(0, 12, 0, 0)
+        advanced_layout.setSpacing(12)
         advanced_layout.addWidget(self._section_label("進階"))
         self.write_subtitles = QCheckBox("下載字幕")
         self.subtitle_lang = QComboBox()
@@ -1775,7 +1762,7 @@ class YouTubeDownloaderWindow(QMainWindow):
         self.cookies_mode.addItems(["不使用", "Chrome", "Edge", "Firefox", "cookies.txt"])
         advanced_layout.addLayout(self._labeled("Cookies", self.cookies_mode))
         cookies_row = QHBoxLayout()
-        cookies_row.setSpacing(8)
+        cookies_row.setSpacing(12)
         self.cookies_path = QLineEdit()
         self.cookies_path.setPlaceholderText("cookies.txt")
         self.cookies_browse = QPushButton("選擇")
@@ -1882,7 +1869,7 @@ class YouTubeDownloaderWindow(QMainWindow):
         layout.addWidget(link_panel, 0)
 
         btn_row = QHBoxLayout()
-        btn_row.setSpacing(8)
+        btn_row.setSpacing(12)
         self.download_btn = QPushButton("開始下載")
         self.download_btn.setObjectName("primary")
         self.download_btn.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
@@ -1919,29 +1906,35 @@ class YouTubeDownloaderWindow(QMainWindow):
         tab = QWidget()
         layout = QHBoxLayout(tab)
         layout.setContentsMargins(12, 12, 12, 12)
-        layout.setSpacing(12)
+        layout.setSpacing(8)
 
         left = QWidget()
-        left.setMinimumWidth(280)
-        left.setMaximumWidth(380)
+        left.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Minimum)
         left_layout = QVBoxLayout(left)
-        left_layout.setContentsMargins(0, 0, 0, 0)
+        left_layout.setContentsMargins(4, 4, 8, 4)
         left_layout.setSpacing(10)
 
         left_layout.addWidget(self._section_label("加入連結"))
-        hint = QLabel("可貼上一至多個連結，每行一個，然後按加入清單。YouTube 播放清單會自動展開；頻道連結會加入最新 N 支。其他網站只要 yt-dlp 支援也可下載。清單可拖曳調整順序。")
+        hint = QLabel(
+            "用法：\n"
+            "1. 把連結貼到下面空格（每行一個），按「加入清單」。\n"
+            "2. 單支影片會直接加入；播放清單會自動展開成多支。\n"
+            "3. 若是頻道頁，先選「頻道只取最新」要幾支，再按加入清單。"
+        )
         hint.setObjectName("muted")
         hint.setWordWrap(True)
         left_layout.addWidget(hint)
 
         self.batch_urls = BatchUrlEdit()
-        self.batch_urls.setPlaceholderText("每行一個連結，YouTube 或其他支援的網站")
-        self.batch_urls.setMinimumHeight(120)
+        self.batch_urls.setPlaceholderText("每行一個連結。頻道例如 https://www.youtube.com/@頻道名稱")
+        self.batch_urls.setMinimumHeight(88)
+        self.batch_urls.setMaximumHeight(160)
         self.batch_urls.urls_extracted.connect(self._on_batch_urls_extracted)
-        left_layout.addWidget(self.batch_urls, 1)
+        left_layout.addWidget(self.batch_urls)
 
         add_row = QHBoxLayout()
-        add_row.setSpacing(8)
+        add_row.setSpacing(10)
+        add_row.setAlignment(Qt.AlignmentFlag.AlignVCenter)
         paste_btn = QPushButton("貼上")
         paste_btn.setObjectName("small")
         paste_btn.clicked.connect(self.paste_batch_clipboard)
@@ -1953,7 +1946,8 @@ class YouTubeDownloaderWindow(QMainWindow):
         left_layout.addLayout(add_row)
 
         single_row = QHBoxLayout()
-        single_row.setSpacing(8)
+        single_row.setSpacing(12)
+        single_row.setAlignment(Qt.AlignmentFlag.AlignVCenter)
         self.batch_single_edit = QLineEdit()
         self.batch_single_edit.setPlaceholderText("再加一支連結")
         self.batch_single_edit.returnPressed.connect(self.add_single_to_list)
@@ -1965,23 +1959,37 @@ class YouTubeDownloaderWindow(QMainWindow):
         left_layout.addLayout(single_row)
 
         channel_row = QHBoxLayout()
-        channel_row.setSpacing(8)
-        channel_label = QLabel("頻道最新")
-        channel_label.setObjectName("fieldLabel")
+        channel_row.setSpacing(12)
+        channel_row.setAlignment(Qt.AlignmentFlag.AlignVCenter)
+        channel_label = QLabel("頻道只取最新")
+        channel_label.setObjectName("muted")
         channel_row.addWidget(channel_label)
-        self.channel_limit = QSpinBox()
-        self.channel_limit.setRange(1, 50)
-        self.channel_limit.setValue(10)
-        self.channel_limit.setSuffix(" 支")
-        self.channel_limit.valueChanged.connect(self._save_settings)
+        self.channel_limit = QComboBox()
+        for count in CHANNEL_LIMITS:
+            self.channel_limit.addItem(f"{count} 支", count)
+        self.channel_limit.setCurrentText("10 支")
+        self.channel_limit.setMinimumWidth(90)
+        self.channel_limit.setToolTip(
+            "只對頻道頁有效。貼上 youtube.com/@頻道 或 /channel/... 後按加入清單，只會加入最新這幾支。"
+        )
+        self.channel_limit.currentTextChanged.connect(self._save_settings)
         channel_row.addWidget(self.channel_limit)
         channel_row.addStretch(1)
         left_layout.addLayout(channel_row)
+        channel_help = QLabel(
+            "怎麼用：複製頻道網址（例如 youtube.com/@某個頻道，或 youtube.com/channel/...），"
+            "選要最新幾支（預設 10 支），再按「加入清單」。"
+            "只會加入最新那幾支，不會把整個頻道全抓下來。單支影片和播放清單不受這個選項影響。"
+        )
+        channel_help.setObjectName("muted")
+        channel_help.setWordWrap(True)
+        left_layout.addWidget(channel_help)
 
         run_row = QHBoxLayout()
-        run_row.setSpacing(8)
+        run_row.setSpacing(12)
+        run_row.setAlignment(Qt.AlignmentFlag.AlignVCenter)
         parallel_label = QLabel("同時下載")
-        parallel_label.setObjectName("fieldLabel")
+        parallel_label.setObjectName("muted")
         run_row.addWidget(parallel_label)
         self.parallel_combo = QComboBox()
         self.parallel_combo.addItems(["2", "3", "4", "5"])
@@ -1997,7 +2005,7 @@ class YouTubeDownloaderWindow(QMainWindow):
         left_layout.addLayout(run_row)
 
         io_row = QHBoxLayout()
-        io_row.setSpacing(8)
+        io_row.setSpacing(12)
         import_btn = QPushButton("匯入清單")
         import_btn.setObjectName("small")
         import_btn.clicked.connect(self.import_batch_list)
@@ -2008,21 +2016,22 @@ class YouTubeDownloaderWindow(QMainWindow):
         io_row.addWidget(export_btn, 1)
         left_layout.addLayout(io_row)
 
-        action_row = QHBoxLayout()
-        action_row.setSpacing(8)
         self.batch_btn = QPushButton("開始批量下載")
         self.batch_btn.setObjectName("primary")
         self.batch_btn.clicked.connect(self.start_batch)
+        left_layout.addWidget(self.batch_btn)
+
+        action_row = QHBoxLayout()
+        action_row.setSpacing(10)
+        self.batch_pause_btn = QPushButton("暫停")
+        self.batch_pause_btn.setEnabled(False)
+        self.batch_pause_btn.clicked.connect(self.pause_batch)
         self.batch_stop_btn = QPushButton("停止")
         self.batch_stop_btn.setObjectName("danger")
         self.batch_stop_btn.setEnabled(False)
         self.batch_stop_btn.clicked.connect(self.stop_batch)
-        self.batch_pause_btn = QPushButton("暫停")
-        self.batch_pause_btn.setEnabled(False)
-        self.batch_pause_btn.clicked.connect(self.pause_batch)
-        action_row.addWidget(self.batch_btn, 1)
-        action_row.addWidget(self.batch_pause_btn)
-        action_row.addWidget(self.batch_stop_btn)
+        action_row.addWidget(self.batch_pause_btn, 1)
+        action_row.addWidget(self.batch_stop_btn, 1)
         left_layout.addLayout(action_row)
 
         retry_all_btn = QPushButton("重試全部失敗")
@@ -2034,28 +2043,38 @@ class YouTubeDownloaderWindow(QMainWindow):
         self.batch_summary.setWordWrap(True)
         left_layout.addWidget(self.batch_summary)
 
+        left_scroll = self._scroll_wrap(left)
+        left_scroll.setMinimumWidth(260)
+
         right = QWidget()
+        right.setMinimumWidth(220)
         right_layout = QVBoxLayout(right)
-        right_layout.setContentsMargins(0, 0, 0, 0)
-        right_layout.setSpacing(8)
+        right_layout.setContentsMargins(8, 4, 4, 4)
+        right_layout.setSpacing(12)
         right_layout.addWidget(self._section_label("批量清單"))
         self.batch_list = QListWidget()
         self.batch_list.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.batch_list.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
         self.batch_list.setDefaultDropAction(Qt.DropAction.MoveAction)
-        self.batch_list.setSpacing(6)
+        self.batch_list.setSpacing(10)
         self.batch_list.model().rowsMoved.connect(self._on_batch_rows_moved)
         right_layout.addWidget(self.batch_list, 1)
 
-        layout.addWidget(left, 0)
-        layout.addWidget(right, 1)
+        batch_split = QSplitter(Qt.Orientation.Horizontal)
+        batch_split.setChildrenCollapsible(False)
+        batch_split.addWidget(left_scroll)
+        batch_split.addWidget(right)
+        batch_split.setStretchFactor(0, 0)
+        batch_split.setStretchFactor(1, 1)
+        batch_split.setSizes([340, 520])
+        layout.addWidget(batch_split)
         return tab
 
     def _build_history_tab(self) -> QWidget:
         tab = QWidget()
         layout = QVBoxLayout(tab)
         layout.setContentsMargins(16, 16, 16, 16)
-        layout.setSpacing(10)
+        layout.setSpacing(12)
         layout.addWidget(self._section_label("下載紀錄"))
         hint = QLabel("雙擊或按打開，可開啟已下載的檔案。最多保留 200 筆。")
         hint.setObjectName("muted")
@@ -2074,6 +2093,7 @@ class YouTubeDownloaderWindow(QMainWindow):
         self.history_table.cellDoubleClicked.connect(lambda *_args: self._open_selected_history())
         layout.addWidget(self.history_table, 1)
         buttons = QHBoxLayout()
+        buttons.setSpacing(12)
         open_btn = QPushButton("打開選取檔案")
         open_btn.clicked.connect(self._open_selected_history)
         clear_btn = QPushButton("清空紀錄")
@@ -2088,6 +2108,17 @@ class YouTubeDownloaderWindow(QMainWindow):
     @staticmethod
     def _keep_natural_height(widget: QWidget) -> None:
         widget.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Minimum)
+
+    @staticmethod
+    def _scroll_wrap(inner: QWidget) -> QScrollArea:
+        area = QScrollArea()
+        area.setObjectName("contentScroll")
+        area.setWidgetResizable(True)
+        area.setFrameShape(QFrame.Shape.NoFrame)
+        area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        inner.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Minimum)
+        area.setWidget(inner)
+        return area
 
     @staticmethod
     def _panel() -> QFrame:
@@ -2115,7 +2146,8 @@ class YouTubeDownloaderWindow(QMainWindow):
 
     def _labeled(self, text: str, widget: QWidget) -> QVBoxLayout:
         box = QVBoxLayout()
-        box.setSpacing(4)
+        box.setContentsMargins(0, 2, 0, 6)
+        box.setSpacing(8)
         if text.strip():
             box.addWidget(self._field_label(text))
         widget.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
@@ -2166,6 +2198,13 @@ class YouTubeDownloaderWindow(QMainWindow):
         self._save_settings()
         if self.batch_busy:
             self._start_next_batch_jobs()
+
+    def _channel_limit_n(self) -> int:
+        data = self.channel_limit.currentData()
+        try:
+            return int(data)
+        except (TypeError, ValueError):
+            return 10
 
     def current_save_dir(self, file_format: str | None = None) -> Path:
         if self.use_default_path.isChecked():
@@ -2361,7 +2400,7 @@ class YouTubeDownloaderWindow(QMainWindow):
             if self._append_batch_item(url):
                 added += 1
         if expandable:
-            limit = self.channel_limit.value() if any(is_channel_url(url) for url in expandable) else 0
+            limit = self._channel_limit_n() if any(is_channel_url(url) for url in expandable) else 0
             self.batch_summary.setText("正在讀取清單…")
             self.resolve_worker = ResolveListWorker(expandable, self.auth_opts(), limit)
             self.resolve_worker.item_ready.connect(self._on_resolved_item)
@@ -2947,7 +2986,8 @@ class YouTubeDownloaderWindow(QMainWindow):
         except (TypeError, ValueError):
             channel_n = 10
         if hasattr(self, "channel_limit"):
-            self.channel_limit.setValue(max(1, min(50, channel_n)))
+            nearest = min(CHANNEL_LIMITS, key=lambda item: abs(item - max(1, min(50, channel_n))))
+            self.channel_limit.setCurrentText(f"{nearest} 支")
         if hasattr(self, "dark_theme"):
             self.dark_theme.blockSignals(True)
             self.dark_theme.setChecked(self.settings.value("dark_theme", False, type=bool))
@@ -2995,7 +3035,7 @@ class YouTubeDownloaderWindow(QMainWindow):
         self.settings.setValue("cookies_mode", self.cookies_mode.currentText())
         self.settings.setValue("cookies_path", self.cookies_path.text().strip())
         if hasattr(self, "channel_limit"):
-            self.settings.setValue("channel_limit", self.channel_limit.value())
+            self.settings.setValue("channel_limit", self._channel_limit_n())
 
     def dragEnterEvent(self, event) -> None:  # noqa: N802
         if event.mimeData().hasText() or event.mimeData().hasUrls():
