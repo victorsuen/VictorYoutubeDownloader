@@ -31,7 +31,7 @@ if _user_ydl.exists() and str(_user_ydl) not in sys.path:
 
 import yt_dlp
 from PySide6.QtCore import QSettings, QSize, Qt, QThread, QTimer, QUrl, Signal
-from PySide6.QtGui import QAction, QColor, QDesktopServices, QFont, QGuiApplication, QIcon, QPainter, QPixmap
+from PySide6.QtGui import QAction, QColor, QDesktopServices, QFont, QGuiApplication, QIcon, QPainter, QPalette, QPixmap
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QApplication,
@@ -54,6 +54,7 @@ from PySide6.QtWidgets import (
     QScrollArea,
     QSizePolicy,
     QSplitter,
+    QStackedWidget,
     QSystemTrayIcon,
     QTableWidget,
     QTableWidgetItem,
@@ -151,8 +152,14 @@ FFMPEG_HELP = (
 ITEM_FORMATS = ["跟隨設定", *FORMATS]
 ITEM_QUALITIES = ["跟隨設定", *VIDEO_QUALITIES]
 CHANNEL_LIMITS = [5, 10, 20, 30, 50]
+BATCH_PASTE_HINT = (
+    "每行貼一個連結，然後按「加入清單」。\n"
+    "\n"
+    "單支會直接加入；播放清單會展開成多支。\n"
+    "頻道頁（youtube.com/@名稱）只加入下面選的最新幾支。"
+)
 SPONSOR_CATEGORIES = ["sponsor", "selfpromo", "interaction", "intro", "outro", "preview"]
-APP_VERSION = "1.3.1"
+APP_VERSION = "1.3.2"
 GITHUB_REPO = "victorsuen/VictorYoutubeDownloader"
 GITHUB_RELEASES = f"https://github.com/{GITHUB_REPO}/releases/latest"
 
@@ -247,6 +254,7 @@ QLineEdit, QComboBox {
     border-radius: 8px;
     background: #ffffff;
     selection-background-color: #128576;
+    placeholder-text-color: rgba(82, 105, 122, 150);
 }
 QLineEdit:disabled, QComboBox:disabled {
     background: #efece6;
@@ -327,8 +335,10 @@ QTextEdit {
     border: 1px solid #aaa69d;
     border-radius: 8px;
     background: #ffffff;
+    color: #111;
     padding: 8px;
     selection-background-color: #128576;
+    placeholder-text-color: rgba(82, 105, 122, 150);
 }
 QListWidget {
     background: #f4f2ec;
@@ -449,6 +459,7 @@ QLineEdit, QComboBox {
     background: #1a2221;
     color: #e8eeec;
     selection-background-color: #128576;
+    placeholder-text-color: rgba(138, 163, 156, 160);
 }
 QLineEdit:disabled, QComboBox:disabled {
     background: #222c2b;
@@ -497,6 +508,7 @@ QTextEdit {
     color: #e8eeec;
     padding: 8px;
     selection-background-color: #128576;
+    placeholder-text-color: rgba(138, 163, 156, 160);
 }
 QListWidget {
     background: #1a2221;
@@ -1581,6 +1593,10 @@ class YouTubeDownloaderWindow(QMainWindow):
         self._tray_hint_shown = False
         self._update_check_silent = True
         self._preview_token = 0
+        self._layout_restored = False
+        self._layout_save_timer = QTimer(self)
+        self._layout_save_timer.setSingleShot(True)
+        self._layout_save_timer.timeout.connect(self._save_window_layout)
         self.preview_timer = QTimer(self)
         self.preview_timer.setSingleShot(True)
         self.preview_timer.timeout.connect(self._fetch_preview)
@@ -1595,6 +1611,7 @@ class YouTubeDownloaderWindow(QMainWindow):
         self._load_history()
         self._restore_queue()
         self.url_edit.setFocus()
+        QTimer.singleShot(0, self._restore_window_layout)
         QTimer.singleShot(2500, lambda: self.check_app_update(silent=True))
 
     def _build_ui(self) -> None:
@@ -1606,6 +1623,7 @@ class YouTubeDownloaderWindow(QMainWindow):
 
         splitter = QSplitter(Qt.Orientation.Horizontal)
         splitter.setChildrenCollapsible(False)
+        self.main_splitter = splitter
 
         settings_scroll = QScrollArea()
         settings_scroll.setObjectName("contentScroll")
@@ -1628,6 +1646,7 @@ class YouTubeDownloaderWindow(QMainWindow):
         splitter.setStretchFactor(0, 0)
         splitter.setStretchFactor(1, 1)
         splitter.setSizes([360, 820])
+        self.tabs.currentChanged.connect(self._save_settings)
         layout.addWidget(splitter)
         self.setCentralWidget(root)
         self.setAcceptDrops(True)
@@ -1693,31 +1712,8 @@ class YouTubeDownloaderWindow(QMainWindow):
         path_row.addWidget(self.open_folder_btn, 1)
         settings_layout.addLayout(path_row)
 
-        self.open_after = QCheckBox("下載完成後開啟資料夾")
-        self.open_after.setChecked(True)
-        self._keep_natural_height(self.open_after)
-        self.open_after.toggled.connect(self._save_settings)
-        settings_layout.addWidget(self.open_after)
-
-        self.split_media_folders = QCheckBox("音訊存到「音樂」、影片存到「影片」")
-        self._keep_natural_height(self.split_media_folders)
-        self.split_media_folders.toggled.connect(self._apply_default_path_state)
-        self.split_media_folders.toggled.connect(self._save_settings)
-        settings_layout.addWidget(self.split_media_folders)
-
-        self.minimize_to_tray = QCheckBox("關閉視窗時縮小到系統列")
-        self.minimize_to_tray.setChecked(True)
-        self._keep_natural_height(self.minimize_to_tray)
-        self.minimize_to_tray.toggled.connect(self._save_settings)
-        settings_layout.addWidget(self.minimize_to_tray)
-
-        self.dark_theme = QCheckBox("深色主題")
-        self._keep_natural_height(self.dark_theme)
-        self.dark_theme.toggled.connect(self._apply_theme)
-        self.dark_theme.toggled.connect(self._save_settings)
-        settings_layout.addWidget(self.dark_theme)
-
         self.advanced_toggle = QPushButton("顯示進階設定")
+        self.advanced_toggle.setObjectName("small")
         self.advanced_toggle.setCheckable(True)
         self.advanced_toggle.toggled.connect(self._toggle_advanced)
         settings_layout.addWidget(self.advanced_toggle)
@@ -1726,6 +1722,31 @@ class YouTubeDownloaderWindow(QMainWindow):
         advanced_layout = QVBoxLayout(self.advanced_box)
         advanced_layout.setContentsMargins(0, 12, 0, 0)
         advanced_layout.setSpacing(12)
+
+        self.open_after = QCheckBox("下載完成後開啟資料夾")
+        self.open_after.setChecked(True)
+        self._keep_natural_height(self.open_after)
+        self.open_after.toggled.connect(self._save_settings)
+        advanced_layout.addWidget(self.open_after)
+
+        self.split_media_folders = QCheckBox("音訊存到「音樂」、影片存到「影片」")
+        self._keep_natural_height(self.split_media_folders)
+        self.split_media_folders.toggled.connect(self._apply_default_path_state)
+        self.split_media_folders.toggled.connect(self._save_settings)
+        advanced_layout.addWidget(self.split_media_folders)
+
+        self.minimize_to_tray = QCheckBox("關閉視窗時縮小到系統列")
+        self.minimize_to_tray.setChecked(True)
+        self._keep_natural_height(self.minimize_to_tray)
+        self.minimize_to_tray.toggled.connect(self._save_settings)
+        advanced_layout.addWidget(self.minimize_to_tray)
+
+        self.dark_theme = QCheckBox("深色主題")
+        self._keep_natural_height(self.dark_theme)
+        self.dark_theme.toggled.connect(self._apply_theme)
+        self.dark_theme.toggled.connect(self._save_settings)
+        advanced_layout.addWidget(self.dark_theme)
+
         advanced_layout.addWidget(self._section_label("進階"))
         self.write_subtitles = QCheckBox("下載字幕")
         self.subtitle_lang = QComboBox()
@@ -1857,15 +1878,19 @@ class YouTubeDownloaderWindow(QMainWindow):
         self.thumb_label.hide()
         link_layout.addWidget(self.thumb_label)
 
+        clip_box = QVBoxLayout()
+        clip_box.setSpacing(8)
+        clip_box.addWidget(self._field_label("只截這一段（可留空）"))
         clip_row = QHBoxLayout()
         clip_row.setSpacing(12)
         self.clip_start = QLineEdit()
-        self.clip_start.setPlaceholderText("開始 例如 1:23")
+        self.clip_start.setPlaceholderText("例如 1:23")
         self.clip_end = QLineEdit()
-        self.clip_end.setPlaceholderText("結束 例如 2:10")
-        clip_row.addLayout(self._labeled("只截這一段（可留空）", self.clip_start), 1)
-        clip_row.addLayout(self._labeled(" ", self.clip_end), 1)
-        link_layout.addLayout(clip_row)
+        self.clip_end.setPlaceholderText("例如 2:10")
+        clip_row.addLayout(self._labeled("開始", self.clip_start), 1)
+        clip_row.addLayout(self._labeled("結束", self.clip_end), 1)
+        clip_box.addLayout(clip_row)
+        link_layout.addLayout(clip_box)
         layout.addWidget(link_panel, 0)
 
         btn_row = QHBoxLayout()
@@ -1915,20 +1940,10 @@ class YouTubeDownloaderWindow(QMainWindow):
         left_layout.setSpacing(10)
 
         left_layout.addWidget(self._section_label("加入連結"))
-        hint = QLabel(
-            "用法：\n"
-            "1. 把連結貼到下面空格（每行一個），按「加入清單」。\n"
-            "2. 單支影片會直接加入；播放清單會自動展開成多支。\n"
-            "3. 若是頻道頁，先選「頻道只取最新」要幾支，再按加入清單。"
-        )
-        hint.setObjectName("muted")
-        hint.setWordWrap(True)
-        left_layout.addWidget(hint)
-
         self.batch_urls = BatchUrlEdit()
-        self.batch_urls.setPlaceholderText("每行一個連結。頻道例如 https://www.youtube.com/@頻道名稱")
-        self.batch_urls.setMinimumHeight(88)
-        self.batch_urls.setMaximumHeight(160)
+        self.batch_urls.setPlaceholderText(BATCH_PASTE_HINT)
+        self.batch_urls.setMinimumHeight(148)
+        self.batch_urls.setMaximumHeight(210)
         self.batch_urls.urls_extracted.connect(self._on_batch_urls_extracted)
         left_layout.addWidget(self.batch_urls)
 
@@ -1944,19 +1959,6 @@ class YouTubeDownloaderWindow(QMainWindow):
         add_list_btn.clicked.connect(self.add_pasted_to_list)
         add_row.addWidget(add_list_btn, 1)
         left_layout.addLayout(add_row)
-
-        single_row = QHBoxLayout()
-        single_row.setSpacing(12)
-        single_row.setAlignment(Qt.AlignmentFlag.AlignVCenter)
-        self.batch_single_edit = QLineEdit()
-        self.batch_single_edit.setPlaceholderText("再加一支連結")
-        self.batch_single_edit.returnPressed.connect(self.add_single_to_list)
-        single_row.addWidget(self.batch_single_edit, 1)
-        add_one_btn = QPushButton("加入單項")
-        add_one_btn.setObjectName("small")
-        add_one_btn.clicked.connect(self.add_single_to_list)
-        single_row.addWidget(add_one_btn)
-        left_layout.addLayout(single_row)
 
         channel_row = QHBoxLayout()
         channel_row.setSpacing(12)
@@ -1976,19 +1978,11 @@ class YouTubeDownloaderWindow(QMainWindow):
         channel_row.addWidget(self.channel_limit)
         channel_row.addStretch(1)
         left_layout.addLayout(channel_row)
-        channel_help = QLabel(
-            "怎麼用：複製頻道網址（例如 youtube.com/@某個頻道，或 youtube.com/channel/...），"
-            "選要最新幾支（預設 10 支），再按「加入清單」。"
-            "只會加入最新那幾支，不會把整個頻道全抓下來。單支影片和播放清單不受這個選項影響。"
-        )
-        channel_help.setObjectName("muted")
-        channel_help.setWordWrap(True)
-        left_layout.addWidget(channel_help)
 
         run_row = QHBoxLayout()
         run_row.setSpacing(12)
         run_row.setAlignment(Qt.AlignmentFlag.AlignVCenter)
-        parallel_label = QLabel("同時下載")
+        parallel_label = QLabel("一次同時下載")
         parallel_label.setObjectName("muted")
         run_row.addWidget(parallel_label)
         self.parallel_combo = QComboBox()
@@ -1998,23 +1992,7 @@ class YouTubeDownloaderWindow(QMainWindow):
         self.parallel_combo.currentTextChanged.connect(self._on_parallel_changed)
         run_row.addWidget(self.parallel_combo)
         run_row.addStretch(1)
-        clear_btn = QPushButton("清空清單")
-        clear_btn.setObjectName("small")
-        clear_btn.clicked.connect(self.clear_batch)
-        run_row.addWidget(clear_btn)
         left_layout.addLayout(run_row)
-
-        io_row = QHBoxLayout()
-        io_row.setSpacing(12)
-        import_btn = QPushButton("匯入清單")
-        import_btn.setObjectName("small")
-        import_btn.clicked.connect(self.import_batch_list)
-        export_btn = QPushButton("匯出清單")
-        export_btn.setObjectName("small")
-        export_btn.clicked.connect(self.export_batch_list)
-        io_row.addWidget(import_btn, 1)
-        io_row.addWidget(export_btn, 1)
-        left_layout.addLayout(io_row)
 
         self.batch_btn = QPushButton("開始批量下載")
         self.batch_btn.setObjectName("primary")
@@ -2034,11 +2012,42 @@ class YouTubeDownloaderWindow(QMainWindow):
         action_row.addWidget(self.batch_stop_btn, 1)
         left_layout.addLayout(action_row)
 
-        retry_all_btn = QPushButton("重試全部失敗")
-        retry_all_btn.clicked.connect(self.retry_all_failed)
-        left_layout.addWidget(retry_all_btn)
+        self.batch_tools_toggle = QPushButton("顯示清單工具")
+        self.batch_tools_toggle.setObjectName("small")
+        self.batch_tools_toggle.setCheckable(True)
+        self.batch_tools_toggle.toggled.connect(self._toggle_batch_tools)
+        left_layout.addWidget(self.batch_tools_toggle)
 
-        self.batch_summary = QLabel("清單是空的。貼上連結後按加入清單。")
+        self.batch_tools_box = QWidget()
+        tools_layout = QVBoxLayout(self.batch_tools_box)
+        tools_layout.setContentsMargins(0, 0, 0, 0)
+        tools_layout.setSpacing(10)
+        io_row = QHBoxLayout()
+        io_row.setSpacing(12)
+        import_btn = QPushButton("匯入清單")
+        import_btn.setObjectName("small")
+        import_btn.clicked.connect(self.import_batch_list)
+        export_btn = QPushButton("匯出清單")
+        export_btn.setObjectName("small")
+        export_btn.clicked.connect(self.export_batch_list)
+        io_row.addWidget(import_btn, 1)
+        io_row.addWidget(export_btn, 1)
+        tools_layout.addLayout(io_row)
+        extra_row = QHBoxLayout()
+        extra_row.setSpacing(12)
+        clear_btn = QPushButton("清空清單")
+        clear_btn.setObjectName("small")
+        clear_btn.clicked.connect(self.clear_batch)
+        retry_all_btn = QPushButton("重試全部失敗")
+        retry_all_btn.setObjectName("small")
+        retry_all_btn.clicked.connect(self.retry_all_failed)
+        extra_row.addWidget(clear_btn, 1)
+        extra_row.addWidget(retry_all_btn, 1)
+        tools_layout.addLayout(extra_row)
+        self.batch_tools_box.hide()
+        left_layout.addWidget(self.batch_tools_box)
+
+        self.batch_summary = QLabel("還沒有項目")
         self.batch_summary.setObjectName("muted")
         self.batch_summary.setWordWrap(True)
         left_layout.addWidget(self.batch_summary)
@@ -2052,22 +2061,29 @@ class YouTubeDownloaderWindow(QMainWindow):
         right_layout.setContentsMargins(8, 4, 4, 4)
         right_layout.setSpacing(12)
         right_layout.addWidget(self._section_label("批量清單"))
+        self.batch_pages = QStackedWidget()
+        self.batch_empty = QLabel("清單是空的。\n左邊貼連結後按「加入清單」。")
+        self.batch_empty.setObjectName("muted")
+        self.batch_empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.batch_empty.setWordWrap(True)
         self.batch_list = QListWidget()
         self.batch_list.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.batch_list.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
         self.batch_list.setDefaultDropAction(Qt.DropAction.MoveAction)
         self.batch_list.setSpacing(10)
         self.batch_list.model().rowsMoved.connect(self._on_batch_rows_moved)
-        right_layout.addWidget(self.batch_list, 1)
+        self.batch_pages.addWidget(self.batch_empty)
+        self.batch_pages.addWidget(self.batch_list)
+        right_layout.addWidget(self.batch_pages, 1)
 
-        batch_split = QSplitter(Qt.Orientation.Horizontal)
-        batch_split.setChildrenCollapsible(False)
-        batch_split.addWidget(left_scroll)
-        batch_split.addWidget(right)
-        batch_split.setStretchFactor(0, 0)
-        batch_split.setStretchFactor(1, 1)
-        batch_split.setSizes([340, 520])
-        layout.addWidget(batch_split)
+        self.batch_split = QSplitter(Qt.Orientation.Horizontal)
+        self.batch_split.setChildrenCollapsible(False)
+        self.batch_split.addWidget(left_scroll)
+        self.batch_split.addWidget(right)
+        self.batch_split.setStretchFactor(0, 0)
+        self.batch_split.setStretchFactor(1, 1)
+        self.batch_split.setSizes([340, 520])
+        layout.addWidget(self.batch_split)
         return tab
 
     def _build_history_tab(self) -> QWidget:
@@ -2076,10 +2092,11 @@ class YouTubeDownloaderWindow(QMainWindow):
         layout.setContentsMargins(16, 16, 16, 16)
         layout.setSpacing(12)
         layout.addWidget(self._section_label("下載紀錄"))
-        hint = QLabel("雙擊或按打開，可開啟已下載的檔案。最多保留 200 筆。")
-        hint.setObjectName("muted")
-        hint.setWordWrap(True)
-        layout.addWidget(hint)
+        self.history_pages = QStackedWidget()
+        self.history_empty = QLabel("還沒有下載紀錄。\n下載完成後會顯示在這裡。\n雙擊可打開檔案，最多保留 200 筆。")
+        self.history_empty.setObjectName("muted")
+        self.history_empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.history_empty.setWordWrap(True)
         self.history_table = QTableWidget(0, 3)
         self.history_table.setHorizontalHeaderLabels(["時間", "標題", "檔案"])
         header = self.history_table.horizontalHeader()
@@ -2090,8 +2107,11 @@ class YouTubeDownloaderWindow(QMainWindow):
         self.history_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.history_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.history_table.verticalHeader().setVisible(False)
+        self.history_table.setToolTip("雙擊或按打開，可開啟已下載的檔案。最多保留 200 筆。")
         self.history_table.cellDoubleClicked.connect(lambda *_args: self._open_selected_history())
-        layout.addWidget(self.history_table, 1)
+        self.history_pages.addWidget(self.history_empty)
+        self.history_pages.addWidget(self.history_table)
+        layout.addWidget(self.history_pages, 1)
         buttons = QHBoxLayout()
         buttons.setSpacing(12)
         open_btn = QPushButton("打開選取檔案")
@@ -2179,11 +2199,36 @@ class YouTubeDownloaderWindow(QMainWindow):
             self.advanced_toggle.setText("隱藏進階設定" if checked else "顯示進階設定")
         self._save_settings()
 
+    def _toggle_batch_tools(self, checked: bool) -> None:
+        if hasattr(self, "batch_tools_box"):
+            self.batch_tools_box.setVisible(checked)
+            self.batch_tools_toggle.setText("隱藏清單工具" if checked else "顯示清單工具")
+        self._save_settings()
+
     def _apply_theme(self, *_args) -> None:
         app = QApplication.instance()
         if app is None or not hasattr(self, "dark_theme"):
             return
         app.setStyleSheet(DARK_STYLE if self.dark_theme.isChecked() else APP_STYLE)
+        self._apply_placeholder_colors()
+
+    def _apply_placeholder_colors(self) -> None:
+        if self.dark_theme.isChecked():
+            color = QColor(138, 163, 156, 160)
+        else:
+            color = QColor(82, 105, 122, 150)
+        for widget in (
+            getattr(self, "batch_urls", None),
+            getattr(self, "url_edit", None),
+            getattr(self, "clip_start", None),
+            getattr(self, "clip_end", None),
+            getattr(self, "path_edit", None),
+        ):
+            if widget is None:
+                continue
+            palette = widget.palette()
+            palette.setColor(QPalette.ColorRole.PlaceholderText, color)
+            widget.setPalette(palette)
 
     def _on_preview_setting_changed(self, *_args) -> None:
         if hasattr(self, "url_edit") and is_download_url(self.url_edit.text().strip()):
@@ -2221,17 +2266,15 @@ class YouTubeDownloaderWindow(QMainWindow):
 
     def _apply_default_path_state(self) -> None:
         using_default = self.use_default_path.isChecked()
-        self.path_edit.setDisabled(using_default)
-        self.browse_btn.setDisabled(using_default)
+        self.path_hint.setVisible(not using_default)
+        self.path_edit.setVisible(not using_default)
+        self.browse_btn.setVisible(not using_default)
+        if using_default:
+            return
         split = hasattr(self, "split_media_folders") and self.split_media_folders.isChecked()
-        if using_default and split:
-            self.path_hint.setText("影片存到「影片」資料夾，音訊存到「音樂」資料夾")
-        elif using_default:
-            self.path_hint.setText(f"預設路徑：{DEFAULT_DIR}")
-        else:
-            shown = self.path_edit.text().strip() or "尚未選擇"
-            suffix = "（再分子資料夾 影片／音樂）" if split else ""
-            self.path_hint.setText(f"自訂路徑：{shown}{suffix}")
+        shown = self.path_edit.text().strip() or "尚未選擇"
+        suffix = "（再分子資料夾 影片／音樂）" if split else ""
+        self.path_hint.setText(f"自訂路徑：{shown}{suffix}")
 
     def auth_opts(self) -> dict:
         mode = self.cookies_mode.currentText()
@@ -2380,17 +2423,6 @@ class YouTubeDownloaderWindow(QMainWindow):
             return
         self._enqueue_urls_for_list(urls)
         self.batch_urls.clear()
-
-    def add_single_to_list(self) -> None:
-        text = self.batch_single_edit.text().strip()
-        urls = parse_media_urls(text) if text else []
-        if not urls and text and is_download_url(text):
-            urls = [text]
-        if not urls:
-            QMessageBox.warning(self, "缺少連結", "請貼上有效的影片連結。")
-            return
-        self._enqueue_urls_for_list(urls)
-        self.batch_single_edit.clear()
 
     def _enqueue_urls_for_list(self, urls: list[str]) -> None:
         expandable = [url for url in urls if is_playlist_url(url) or is_channel_url(url)]
@@ -2583,9 +2615,8 @@ class YouTubeDownloaderWindow(QMainWindow):
             QMessageBox.information(self, "進行中", "請先停止批量下載，再清空清單。")
             return
         self.batch_urls.clear()
-        self.batch_single_edit.clear()
         self._clear_batch_items()
-        self.batch_summary.setText("清單是空的。貼上連結後按加入清單。")
+        self.batch_summary.setText("還沒有項目")
 
     def _clear_batch_items(self) -> None:
         self.batch_list.clear()
@@ -2784,9 +2815,14 @@ class YouTubeDownloaderWindow(QMainWindow):
         waiting = sum(1 for row in self.batch_items if row.state == "waiting")
         running = sum(1 for row in self.batch_items if row.state == "running")
         paused = sum(1 for row in self.batch_items if row.state == "paused")
-        self.batch_summary.setText(
-            f"清單 {total} 支　排隊 {waiting}　進行中 {running}　暫停 {paused}　完成 {self.batch_ok}　失敗 {self.batch_fail}　跳過 {self.batch_skip}"
-        )
+        if total == 0:
+            self.batch_summary.setText("還沒有項目")
+        else:
+            self.batch_summary.setText(
+                f"清單 {total} 支　排隊 {waiting}　進行中 {running}　暫停 {paused}　完成 {self.batch_ok}　失敗 {self.batch_fail}　跳過 {self.batch_skip}"
+            )
+        if hasattr(self, "batch_pages"):
+            self.batch_pages.setCurrentIndex(0 if total == 0 else 1)
 
     def choose_folder(self) -> None:
         start = self.path_edit.text().strip() or str(DEFAULT_DIR)
@@ -2995,11 +3031,62 @@ class YouTubeDownloaderWindow(QMainWindow):
             self._apply_theme()
         if hasattr(self, "advanced_toggle"):
             show_adv = self.settings.value("show_advanced", False, type=bool)
+            if self.settings.value("show_extra", False, type=bool):
+                show_adv = True
             self.advanced_toggle.blockSignals(True)
             self.advanced_toggle.setChecked(show_adv)
             self.advanced_toggle.blockSignals(False)
             self.advanced_box.setVisible(show_adv)
             self.advanced_toggle.setText("隱藏進階設定" if show_adv else "顯示進階設定")
+        if hasattr(self, "batch_tools_toggle"):
+            show_tools = self.settings.value("show_batch_tools", False, type=bool)
+            self.batch_tools_toggle.blockSignals(True)
+            self.batch_tools_toggle.setChecked(show_tools)
+            self.batch_tools_toggle.blockSignals(False)
+            self.batch_tools_box.setVisible(show_tools)
+            self.batch_tools_toggle.setText("隱藏清單工具" if show_tools else "顯示清單工具")
+        if hasattr(self, "tabs"):
+            try:
+                last_tab = int(self.settings.value("last_tab", 0))
+            except (TypeError, ValueError):
+                last_tab = 0
+            self.tabs.blockSignals(True)
+            self.tabs.setCurrentIndex(max(0, min(self.tabs.count() - 1, last_tab)))
+            self.tabs.blockSignals(False)
+        self._apply_placeholder_colors()
+
+    def _restore_window_layout(self) -> None:
+        geometry = self.settings.value("window_geometry")
+        if geometry:
+            self.restoreGeometry(geometry)
+        if hasattr(self, "main_splitter"):
+            state = self.settings.value("main_splitter")
+            if state:
+                self.main_splitter.restoreState(state)
+            self.main_splitter.splitterMoved.connect(self._schedule_save_window_layout)
+        if hasattr(self, "batch_split"):
+            state = self.settings.value("batch_splitter")
+            if state:
+                self.batch_split.restoreState(state)
+            self.batch_split.splitterMoved.connect(self._schedule_save_window_layout)
+        self._layout_restored = True
+
+    def _schedule_save_window_layout(self, *_args) -> None:
+        if self._layout_restored:
+            self._layout_save_timer.start(400)
+
+    def _save_window_layout(self) -> None:
+        if not self._layout_restored:
+            return
+        self.settings.setValue("window_geometry", self.saveGeometry())
+        if hasattr(self, "main_splitter"):
+            self.settings.setValue("main_splitter", self.main_splitter.saveState())
+        if hasattr(self, "batch_split"):
+            self.settings.setValue("batch_splitter", self.batch_split.saveState())
+
+    def resizeEvent(self, event) -> None:  # noqa: N802
+        super().resizeEvent(event)
+        self._schedule_save_window_layout()
 
     def _save_settings(self) -> None:
         if not hasattr(self, "parallel_combo"):
@@ -3018,6 +3105,10 @@ class YouTubeDownloaderWindow(QMainWindow):
             self.settings.setValue("dark_theme", self.dark_theme.isChecked())
         if hasattr(self, "advanced_toggle"):
             self.settings.setValue("show_advanced", self.advanced_toggle.isChecked())
+        if hasattr(self, "batch_tools_toggle"):
+            self.settings.setValue("show_batch_tools", self.batch_tools_toggle.isChecked())
+        if hasattr(self, "tabs"):
+            self.settings.setValue("last_tab", self.tabs.currentIndex())
         self.settings.setValue("batch_max_parallel", self.batch_max_parallel)
         self.settings.setValue("write_subtitles", self.write_subtitles.isChecked())
         self.settings.setValue("subtitle_lang", self.subtitle_lang.currentText())
@@ -3062,6 +3153,7 @@ class YouTubeDownloaderWindow(QMainWindow):
 
     def closeEvent(self, event) -> None:  # noqa: N802
         self._save_settings()
+        self._save_window_layout()
         self._write_queue()
         tray_ok = self.tray.isSystemTrayAvailable() if hasattr(self, "tray") else False
         if self.minimize_to_tray.isChecked() and tray_ok and not self._force_quit:
@@ -3177,6 +3269,8 @@ class YouTubeDownloaderWindow(QMainWindow):
             self.history_table.setItem(index, 0, QTableWidgetItem(str(entry.get("when") or "")))
             self.history_table.setItem(index, 1, QTableWidgetItem(str(entry.get("title") or "")))
             self.history_table.setItem(index, 2, QTableWidgetItem(str(entry.get("path") or "")))
+        if hasattr(self, "history_pages"):
+            self.history_pages.setCurrentIndex(0 if not self.history else 1)
 
     def _open_selected_history(self) -> None:
         row = self.history_table.currentRow()
