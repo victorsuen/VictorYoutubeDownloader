@@ -14,8 +14,17 @@ from datetime import datetime
 from pathlib import Path
 from urllib.request import Request, urlopen
 
+IS_MACOS = sys.platform == "darwin"
+IS_WINDOWS = sys.platform == "win32"
+
+
 def app_data_dir() -> Path:
-    base = Path(os.environ.get("LOCALAPPDATA") or (Path.home() / "AppData" / "Local"))
+    if IS_MACOS:
+        base = Path.home() / "Library" / "Application Support"
+    elif IS_WINDOWS:
+        base = Path(os.environ.get("LOCALAPPDATA") or (Path.home() / "AppData" / "Local"))
+    else:
+        base = Path(os.environ.get("XDG_DATA_HOME") or (Path.home() / ".local" / "share"))
     path = base / "VictorYoutubeDownloader"
     path.mkdir(parents=True, exist_ok=True)
     return path
@@ -143,12 +152,6 @@ ARCHIVE_NAME = ".victor_yt_archive.txt"
 PLAYLIST_CAP = 400
 QUEUE_FILE = app_data_dir() / "queue.json"
 HISTORY_FILE = app_data_dir() / "history.json"
-FFMPEG_HELP = (
-    "合併影片或轉成 MP3 / M4A / Opus / FLAC / WAV 需要 ffmpeg。\n\n"
-    "請先安裝並加入 PATH，然後重新開啟本程式。\n"
-    "可用 PowerShell 安裝：\n"
-    "winget install Gyan.FFmpeg"
-)
 ITEM_FORMATS = ["跟隨設定", *FORMATS]
 ITEM_QUALITIES = ["跟隨設定", *VIDEO_QUALITIES]
 CHANNEL_LIMITS = [5, 10, 20, 30, 50]
@@ -159,7 +162,7 @@ BATCH_PASTE_HINT = (
     "頻道頁（youtube.com/@名稱）只加入下面選的最新幾支。"
 )
 SPONSOR_CATEGORIES = ["sponsor", "selfpromo", "interaction", "intro", "outro", "preview"]
-APP_VERSION = "1.3.2"
+APP_VERSION = "1.4.0"
 GITHUB_REPO = "victorsuen/VictorYoutubeDownloader"
 GITHUB_RELEASES = f"https://github.com/{GITHUB_REPO}/releases/latest"
 
@@ -540,8 +543,47 @@ QHeaderView::section {
 """
 
 
+def ui_font_family() -> str:
+    if IS_MACOS:
+        return "PingFang TC"
+    if IS_WINDOWS:
+        return "Microsoft JhengHei UI"
+    return "Noto Sans CJK TC"
+
+
+def ui_stylesheet(dark: bool = False) -> str:
+    css = DARK_STYLE if dark else APP_STYLE
+    return css.replace("Microsoft JhengHei UI", ui_font_family())
+
+
+def cookie_mode_choices() -> list[str]:
+    if IS_MACOS:
+        return ["不使用", "Chrome", "Safari", "Firefox", "Edge", "cookies.txt"]
+    return ["不使用", "Chrome", "Edge", "Firefox", "cookies.txt"]
+
+
+def default_video_dir() -> Path:
+    return Path.home() / ("Movies" if IS_MACOS else "Videos")
+
+
+def ffmpeg_help_text() -> str:
+    if IS_MACOS:
+        how = "可用 Terminal 安裝：\nbrew install ffmpeg"
+    elif IS_WINDOWS:
+        how = "可用 PowerShell 安裝：\nwinget install Gyan.FFmpeg"
+    else:
+        how = "請用套件管理員安裝 ffmpeg，例如：\nsudo apt install ffmpeg"
+    return (
+        "合併影片或轉成 MP3 / M4A / Opus / FLAC / WAV 需要 ffmpeg。\n\n"
+        "請先安裝並加入 PATH，然後重新開啟本程式。\n"
+        + how
+    )
+
+
 def app_dir() -> Path:
     if getattr(sys, "frozen", False):
+        if IS_MACOS:
+            return Path(sys.executable).resolve().parent.parent / "Resources"
         return Path(sys.executable).parent
     return Path(__file__).resolve().parent
 
@@ -552,6 +594,17 @@ def ffmpeg_location() -> str | None:
     meipass = getattr(sys, "_MEIPASS", None)
     if meipass:
         folders.append(Path(meipass))
+    if IS_MACOS:
+        folders.extend(
+            (
+                Path("/opt/homebrew/bin"),
+                Path("/usr/local/bin"),
+                Path("/opt/local/bin"),
+                Path("/usr/bin"),
+            )
+        )
+        if getattr(sys, "frozen", False):
+            folders.append(Path(sys.executable).resolve().parent)
     for folder in folders:
         for name in names:
             if (folder / name).exists():
@@ -744,7 +797,7 @@ def result_filepath(info: dict | None, ydl, save_path: Path) -> str:
 
 
 def ffmpeg_missing_box(parent) -> None:
-    QMessageBox.warning(parent, "找不到 ffmpeg", FFMPEG_HELP)
+    QMessageBox.warning(parent, "找不到 ffmpeg", ffmpeg_help_text())
 
 
 def load_json_list(path: Path) -> list:
@@ -778,7 +831,7 @@ def make_app_icon() -> QIcon:
     painter = QPainter(pix)
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
     painter.setPen(QColor("#ffffff"))
-    font = QFont("Microsoft JhengHei UI", 28, QFont.Weight.Bold)
+    font = QFont(ui_font_family(), 28, QFont.Weight.Bold)
     painter.setFont(font)
     painter.drawText(pix.rect(), Qt.AlignmentFlag.AlignCenter, "Y")
     painter.end()
@@ -1729,13 +1782,15 @@ class YouTubeDownloaderWindow(QMainWindow):
         self.open_after.toggled.connect(self._save_settings)
         advanced_layout.addWidget(self.open_after)
 
-        self.split_media_folders = QCheckBox("音訊存到「音樂」、影片存到「影片」")
+        video_folder = "電影" if IS_MACOS else "影片"
+        self.split_media_folders = QCheckBox(f"音訊存到「音樂」、影片存到「{video_folder}」")
         self._keep_natural_height(self.split_media_folders)
         self.split_media_folders.toggled.connect(self._apply_default_path_state)
         self.split_media_folders.toggled.connect(self._save_settings)
         advanced_layout.addWidget(self.split_media_folders)
 
-        self.minimize_to_tray = QCheckBox("關閉視窗時縮小到系統列")
+        tray_place = "選單列" if IS_MACOS else "系統列"
+        self.minimize_to_tray = QCheckBox(f"關閉視窗時縮小到{tray_place}")
         self.minimize_to_tray.setChecked(True)
         self._keep_natural_height(self.minimize_to_tray)
         self.minimize_to_tray.toggled.connect(self._save_settings)
@@ -1780,7 +1835,7 @@ class YouTubeDownloaderWindow(QMainWindow):
         advanced_layout.addLayout(self._labeled("失敗重試", self.retry_combo))
 
         self.cookies_mode = QComboBox()
-        self.cookies_mode.addItems(["不使用", "Chrome", "Edge", "Firefox", "cookies.txt"])
+        self.cookies_mode.addItems(cookie_mode_choices())
         advanced_layout.addLayout(self._labeled("Cookies", self.cookies_mode))
         cookies_row = QHBoxLayout()
         cookies_row.setSpacing(12)
@@ -2209,7 +2264,7 @@ class YouTubeDownloaderWindow(QMainWindow):
         app = QApplication.instance()
         if app is None or not hasattr(self, "dark_theme"):
             return
-        app.setStyleSheet(DARK_STYLE if self.dark_theme.isChecked() else APP_STYLE)
+        app.setStyleSheet(ui_stylesheet(self.dark_theme.isChecked()))
         self._apply_placeholder_colors()
 
     def _apply_placeholder_colors(self) -> None:
@@ -2261,7 +2316,7 @@ class YouTubeDownloaderWindow(QMainWindow):
             return base
         kind = FORMATS.get(file_format or self.file_format.currentText(), {}).get("kind", "video")
         if self.use_default_path.isChecked():
-            return Path.home() / ("Music" if kind == "audio" else "Videos")
+            return Path.home() / "Music" if kind == "audio" else default_video_dir()
         return base / ("音樂" if kind == "audio" else "影片")
 
     def _apply_default_path_state(self) -> None:
@@ -2280,6 +2335,8 @@ class YouTubeDownloaderWindow(QMainWindow):
         mode = self.cookies_mode.currentText()
         if mode == "Chrome":
             return {"cookiesfrombrowser": ("chrome",)}
+        if mode == "Safari":
+            return {"cookiesfrombrowser": ("safari",)}
         if mode == "Edge":
             return {"cookiesfrombrowser": ("edge",)}
         if mode == "Firefox":
@@ -3007,7 +3064,7 @@ class YouTubeDownloaderWindow(QMainWindow):
         if retry in RETRY_CHOICES:
             self.retry_combo.setCurrentText(retry)
         cookies_mode = self.settings.value("cookies_mode", "不使用", type=str)
-        if cookies_mode in {"不使用", "Chrome", "Edge", "Firefox", "cookies.txt"}:
+        if cookies_mode in set(cookie_mode_choices()):
             self.cookies_mode.setCurrentText(cookies_mode)
         self.cookies_path.setText(self.settings.value("cookies_path", "", type=str))
         try:
@@ -3162,7 +3219,7 @@ class YouTubeDownloaderWindow(QMainWindow):
             if not self._tray_hint_shown:
                 self.tray.showMessage(
                     "仍在背景執行",
-                    "已縮小到系統列，下載會繼續。右鍵圖示可結束程式。",
+                    f"已縮小到{'選單列' if IS_MACOS else '系統列'}，下載會繼續。右鍵圖示可結束程式。",
                     QSystemTrayIcon.MessageIcon.Information,
                     5000,
                 )
@@ -3369,9 +3426,9 @@ def launch_gui() -> int:
     DEFAULT_DIR.mkdir(parents=True, exist_ok=True)
     app = QApplication(sys.argv)
     app.setStyle("Fusion")
-    app.setStyleSheet(APP_STYLE)
+    app.setStyleSheet(ui_stylesheet())
     app.setQuitOnLastWindowClosed(False)
-    font = QFont("Microsoft JhengHei UI", 10)
+    font = QFont(ui_font_family(), 10)
     app.setFont(font)
     window = YouTubeDownloaderWindow()
     window.show()

@@ -4,6 +4,7 @@ __pycache__/
 *.pyo
 downloads/
 *.spec
+app.icns
 build/
 dist/
 *.mp4

@@ -1,16 +1,22 @@
 # Victor Youtube 下載器
 
-本機 Windows 桌面程式，把 YouTube 或其他 yt-dlp 支援網站的影片／音訊下載到電腦。預設存到桌面，支援單支下載與批量清單。
+本機 Windows／macOS 桌面程式，把 YouTube 或其他 yt-dlp 支援網站的影片／音訊下載到電腦。預設存到桌面，支援單支下載與批量清單。
 
 公開倉庫：https://github.com/victorsuen/VictorYoutubeDownloader
 
-目前版本：**v1.3.2**
+目前版本：**v1.4.0**
 
 ## 下載
 
-請從 [GitHub Releases](https://github.com/victorsuen/VictorYoutubeDownloader/releases/latest) 下載最新 Windows 版，解壓後執行 `VictorYoutubeDownloader.exe`。請保留整個資料夾（含 `_internal`），不要只複製 exe。
+請從 [GitHub Releases](https://github.com/victorsuen/VictorYoutubeDownloader/releases/latest) 下載：
 
-本機需已安裝 [ffmpeg](https://www.gyan.dev/ffmpeg/builds/) 並加入 PATH（可用 `winget install Gyan.FFmpeg`）。合併 MP4／MKV／WebM 與轉成 MP3／M4A／Opus／FLAC／WAV 才會成功。
+- **Windows**：`VictorYoutubeDownloader-v1.4.0-windows.zip`。解壓後執行 `VictorYoutubeDownloader.exe`，請保留整個資料夾（含 `_internal`），不要只複製 exe。
+- **macOS（Apple Silicon）**：`VictorYoutubeDownloader-v1.4.0-macos.zip`。解壓後打開 `VictorYoutubeDownloader.app`。若系統提示無法驗證開發者，在程式圖示上按右鍵再選「打開」，或執行 `xattr -dr com.apple.quarantine VictorYoutubeDownloader.app`。
+
+本機需已安裝 ffmpeg，合併 MP4／MKV／WebM 與轉成 MP3／M4A／Opus／FLAC／WAV 才會成功。
+
+- Windows：可用 `winget install Gyan.FFmpeg`
+- macOS：可用 `brew install ffmpeg`
 
 ## 功能
 
@@ -29,10 +35,10 @@
 - **縮圖、說明與資訊**：另存封面或影片說明，或寫入音訊封面／metadata
 - **檔名**：標題、日期、頻道
 - **限速**、**截取片段**（單支）、**依章節分割**、**略過贊助／片頭片尾**
-- **Cookies**：Chrome／Edge／Firefox／cookies.txt（年齡限制／會員片）
+- **Cookies**：Chrome／Edge／Firefox／cookies.txt；macOS 另支援 Safari（年齡限制／會員片）
 - **代理**、強制 IPv4、直播／首播等待並錄製
 - **紀錄**：最近下載可在紀錄分頁查看
-- **系統列**：關閉可縮小到系統列；批量完成會通知
+- **系統列／選單列**：關閉可縮小到背景圖示；批量完成會通知
 - **深色主題**；其他選項與進階設定可收合
 - **視窗**：會記住大小、分隔條，以及上次開的分頁
 - **更新**：可更新內建 yt-dlp，也可檢查本程式 GitHub 新版本
@@ -52,17 +58,22 @@
 
 需要 Python 3.10 或以上。
 
+Windows：
+
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\start.bat
 ```
 
-或直接：
+macOS：
 
-```powershell
-.\.venv\Scripts\python.exe app.py
+```bash
+chmod +x start.sh
+./start.sh
 ```
+
+或在 Finder 雙擊 `start.command`。
 
 命令列單支下載：
 
@@ -70,7 +81,13 @@ python -m venv .venv
 .\.venv\Scripts\python.exe app.py "https://www.youtube.com/watch?v=..." -q 1080p -f "影片 MP4"
 ```
 
-## 打包 EXE
+```bash
+.venv/bin/python app.py "https://www.youtube.com/watch?v=..." -q 1080p -f "影片 MP4"
+```
+
+## 打包
+
+Windows EXE：
 
 ```powershell
 .\build_exe.bat
@@ -81,7 +98,18 @@ python -m venv .venv
 - 建置輸出：`C:\tmp\victor_yt_dist\VictorYoutubeDownloader\VictorYoutubeDownloader.exe`
 - 桌面副本：`%USERPROFILE%\Desktop\Cursor Tools\Victor_Youtube_Downloader\`
 
-請整包搬移 `VictorYoutubeDownloader.exe` 與 `_internal`。此套件不內建 ffmpeg，會使用電腦已安裝的版本。
+請整包搬移 `VictorYoutubeDownloader.exe` 與 `_internal`。
+
+macOS `.app`（須在 Mac 上執行）：
+
+```bash
+chmod +x build_mac.sh
+./build_mac.sh
+```
+
+輸出：`dist/VictorYoutubeDownloader.app`
+
+此套件不內建 ffmpeg，會使用電腦已安裝的版本。
 
 ## 注意
 

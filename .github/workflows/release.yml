@@ -1,0 +1,110 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install and build
+        shell: bash
+        run: |
+          python -m pip install -q --upgrade pip
+          python -m pip install -q -r requirements.txt
+          python -m PyInstaller --noconfirm --clean --onedir --noconsole \
+            --name "VictorYoutubeDownloader" --icon "app.ico" \
+            --add-data "app.ico;." --add-data "app-icon.png;." \
+            --collect-all yt_dlp \
+            --hidden-import PySide6.QtCore \
+            --hidden-import PySide6.QtGui \
+            --hidden-import PySide6.QtWidgets \
+            app.py
+      - name: Zip Windows package
+        shell: bash
+        run: |
+          python - <<'PY'
+          import re
+          from pathlib import Path
+          text = Path("app.py").read_text(encoding="utf-8")
+          version = re.search(r'APP_VERSION = "(.+)"', text).group(1)
+          Path("VERSION").write_text(version, encoding="utf-8")
+          PY
+          VERSION="$(cat VERSION)"
+          mkdir -p dist/upload
+          (
+            cd dist
+            tar.exe -a -c -f "upload/VictorYoutubeDownloader-v${VERSION}-windows.zip" VictorYoutubeDownloader
+          )
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-zip
+          path: dist/upload/*.zip
+
+  macos:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install and build
+        run: |
+          python3 -m pip install -q --upgrade pip
+          python3 -m pip install -q -r requirements.txt
+          bash build_mac.sh
+      - name: Zip Mac app
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          text = Path("app.py").read_text(encoding="utf-8")
+          version = re.search(r'APP_VERSION = "(.+)"', text).group(1)
+          Path("VERSION").write_text(version, encoding="utf-8")
+          PY
+          VERSION="$(cat VERSION)"
+          mkdir -p dist/upload
+          ditto -c -k --keepParent dist/VictorYoutubeDownloader.app \
+            "dist/upload/VictorYoutubeDownloader-v${VERSION}-macos.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-zip
+          path: dist/upload/*.zip
+
+  publish:
+    needs: [windows, macos]
+    runs-on: ubuntu-latest
+    if: github.ref_type == 'tag'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Create or update GitHub Release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          mapfile -t files < <(find artifacts -name '*.zip' | sort)
+          if [[ ${#files[@]} -lt 2 ]]; then
+            echo "Expected Windows and macOS zip files, found: ${files[*]-none}"
+            find artifacts -print || true
+            exit 1
+          fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${files[@]}" --clobber
+          else
+            gh release create "$TAG" "${files[@]}" \
+              --title "Victor Youtube 下載器 $TAG" \
+              --notes-file .github/release-body.md
+          fi
