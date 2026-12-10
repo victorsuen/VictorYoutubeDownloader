@@ -4,14 +4,14 @@
 
 公開倉庫：https://github.com/victorsuen/VictorYoutubeDownloader
 
-目前版本：**v1.4.0**
+目前版本：**v1.4.1**
 
 ## 下載
 
 請從 [GitHub Releases](https://github.com/victorsuen/VictorYoutubeDownloader/releases/latest) 下載：
 
-- **Windows**：`VictorYoutubeDownloader-v1.4.0-windows.zip`。解壓後執行 `VictorYoutubeDownloader.exe`，請保留整個資料夾（含 `_internal`），不要只複製 exe。
-- **macOS（Apple Silicon）**：`VictorYoutubeDownloader-v1.4.0-macos.zip`。解壓後打開 `VictorYoutubeDownloader.app`。若系統提示無法驗證開發者，在程式圖示上按右鍵再選「打開」，或執行 `xattr -dr com.apple.quarantine VictorYoutubeDownloader.app`。
+- **Windows**：`VictorYoutubeDownloader-v1.4.1-windows.zip`。解壓後執行 `VictorYoutubeDownloader.exe`，請保留整個資料夾（含 `_internal`），不要只複製 exe。
+- **macOS（Apple Silicon）**：`VictorYoutubeDownloader-v1.4.1-macos.zip`。解壓後打開 `VictorYoutubeDownloader.app`。若系統提示無法驗證開發者，在程式圖示上按右鍵再選「打開」，或執行 `xattr -dr com.apple.quarantine VictorYoutubeDownloader.app`。
 
 本機需已安裝 ffmpeg，合併 MP4／MKV／WebM 與轉成 MP3／M4A／Opus／FLAC／WAV 才會成功。
 
@@ -56,7 +56,7 @@
 
 ## 從原始碼執行
 
-需要 Python 3.10 或以上。
+需要 Python 3.11 或以上（與目前 yt-dlp 一致）。
 
 Windows：
 
