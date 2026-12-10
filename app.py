@@ -162,7 +162,7 @@ BATCH_PASTE_HINT = (
     "頻道頁（youtube.com/@名稱）只加入下面選的最新幾支。"
 )
 SPONSOR_CATEGORIES = ["sponsor", "selfpromo", "interaction", "intro", "outro", "preview"]
-APP_VERSION = "1.4.0"
+APP_VERSION = "1.4.1"
 GITHUB_REPO = "victorsuen/VictorYoutubeDownloader"
 GITHUB_RELEASES = f"https://github.com/{GITHUB_REPO}/releases/latest"
 
